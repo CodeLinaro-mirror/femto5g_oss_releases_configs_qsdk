@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# Copyright (c) 2022 Qualcomm Innovation Center, Inc. All rights reserved.
+# Copyright (c) 2022-2023 Qualcomm Innovation Center, Inc. All rights reserved.
 #
 # Permission to use, copy, modify, and/or distribute this software for any
 # purpose with or without fee is hereby granted, provided that the above
@@ -21,12 +21,26 @@ declare -a debug
 declare -a profile_name
 
 ret_val=1
-if [ "$#" -gt 0 ]; then
-    if [ "$1" == "-h" ]; then
-        echo "Usage: Provide target, arch and profile type for entire build (Please run \"make clean\" if this is an existing workspace)" >&2
-        exit 1
-    fi
-fi
+debug_in=n
+debug_input=1
+while getopts ":dkh" flag
+do
+		case "${flag}" in
+		h)
+			echo "Usage: Provide Debug options (-d for debug and -k for debug+kasan)" >&2
+			echo "Please run \"make clean\" if this is an existing workspace" >&2
+			exit 0
+		;;
+		d)
+			debug_in=y
+		;;
+		k)
+			debug_in=y
+			debug_input=2
+		;;
+    esac
+done
+
 
 #echo "Help options, Run command with -h [$0 -h]"
 soc_list=("ipq807x" "ipq60xx" "ipq50xx" "ipq95xx" "ipq53xx")
@@ -47,29 +61,11 @@ populate_profile_list()
 
 read_inputs()
 {
-	echo ""
-	echo -e "\t1) ipq807x ( Hawkeye )"
-	echo -e "\t2) ipq60xx ( Cypress )"
-	echo -e "\t3) ipq50xx ( Maple ) "
-	echo -e "\t4) ipq95xx ( Alder ) "
-	echo -e "\t5) ipq53xx ( Miami ) "
-	read -p "Please enter your choice of target[1..5] : " in_soc
-	echo ""
+	# SOC: Alder
+	in_soc=4
 
-	if [[ $in_soc -lt 1 || $in_soc -gt 5 ]]; then
-	        echo "Wrong input.. exiting"
-		return 0
-	fi
-
-	echo -e "\t1) 32 Bit"
-	echo -e "\t2) 64 bit"
-	read -p "Please enter your choice of build type[1..2] : " in_arch
-	echo ""
-
-	if [[ $in_arch -lt 1 || $in_arch -gt 2 ]]; then
-	        echo "Wrong input.. exiting"
-		return 0
-	fi
+	# ARCH: 64 bit"
+	in_arch=2
 
 	qsdk_target=${soc_list[$in_soc-1]}
 	arch=${arch_list[$in_arch-1]}
@@ -80,60 +76,63 @@ read_inputs()
 		fi
 	fi
 
-	echo -e "\n\033[36m**** List of supported QSDK profiles *****\033[0m"
+	# List of supported QSDK profiles
 	populate_profile_list
-	index=1
-	for i in ${profile[@]};do
-		echo -e "\t$index) ${i:4}"
-		index=$(( $index+1 ))
-	done
-	read -p "Choose the profile [1..${#profile[@]}] : " input
-	if [[ $input -lt 1 || $input -gt ${#profile[@]} ]];then
-		echo "Please enter a valid input...Exiting"
-		return 0
-	fi
+
+	# Alder Open Profile
+	input=8
 	declare qsdk_profile=${profile[$(( $input -1 ))]}
 	pfile=${profile[$(( $input -1 ))]}
 	pname=${profile_name[$(( $input -1 ))]}
+
 	echo -e "\n\033[36mSelected configuration: ${qsdk_target} - ${qsdk_subtarget} - ${qsdk_profile}\033[0m"
-	read -p "Debug build required ? [y/n] : " debug_in
+
 	case $debug_in in
-		'y') debug=("Debug" "Debug+Kasan")
-			# Check for debug builds
+		'y')
 			index=1
-			for i in ${debug[@]};do
-				echo -e "\t$index) $i"
+			debug=("Debug" "Debug+Kasan")
+			for i in ${debug[@]};
+			do
+				if [[ ${debug_input} -eq ${index} ]];
+				then
+					echo -e "\n\033[36mDebug build required: ${debug_in} configuration: ${i}\033[0m"
+				fi
 				index=$(( $index+1 ))
 			done
 
-			read -p "Choose the option for debug build : " debug_input
 			case $debug_input in
-				1)	if [[ "$pname" = QSDK_16M ]];then
-					       cat $SCRIPT_DIR/${pfile}.config \
-						       $SCRIPT_DIR/ipq_debug_16M > $TOP_DIR/.config
-				       else
-					       cat $SCRIPT_DIR/${pfile}.config \
-						       $SCRIPT_DIR/ipq_debug > $TOP_DIR/.config
-				       fi
-				       ;;
+			1)
+				if [[ "$pname" = QSDK_16M ]];
+				then
+					cat $SCRIPT_DIR/${pfile}.config \
+					$SCRIPT_DIR/ipq_debug_16M > $TOP_DIR/.config
+				else
+					cat $SCRIPT_DIR/${pfile}.config \
+					$SCRIPT_DIR/ipq_debug > $TOP_DIR/.config
+				fi
+			;;
 
-				2)	cat $SCRIPT_DIR/${pfile}.config \
-					       $SCRIPT_DIR/ipq_debug_kasan > $TOP_DIR/.config
-				       ;;
+			2)
+				cat $SCRIPT_DIR/${pfile}.config \
+				$SCRIPT_DIR/ipq_debug_kasan > $TOP_DIR/.config
+			;;
 
-				*)	echo "Wrong input .... exiting"
-					return 0
-					;;
-		       esac
-		       ;;
+			*)
+				echo "Wrong input .... exiting"
+				return 0
+			;;
+			esac
+		 ;;
 
 		'n')
-		       cp $SCRIPT_DIR/${pfile}.config $TOP_DIR/.config
-		       ;;
+			echo -e "\n\033[36mDebug build required: ${debug_in}\033[0m"
+			cp $SCRIPT_DIR/${pfile}.config $TOP_DIR/.config
+		 ;;
+
 		*)
 			echo "Wrong input .... exiting"
 			return 0
-			;;
+		 ;;
 	esac
 	echo "CONFIG_TARGET_${qsdk_target}=y" >> $TOP_DIR/.config
 
@@ -148,6 +147,9 @@ ret_val=$?
 if [ $ret_val != 0 ];then
 	cd $TOP_DIR
 	umask 022
+	unset LIB;unset LD_LIBRARY_PATH
+	unset prefix
+	unset PERL5LIB;unset PERL_MB_OPT;unset PERL_LOCAL_LIB_ROOT
 	make package/symlinks
 	echo -e "\n================= Executing "make defconfig" =============="
 	make defconfig
