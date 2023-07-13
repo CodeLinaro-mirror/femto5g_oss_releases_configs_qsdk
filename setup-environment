@@ -100,8 +100,13 @@ read_inputs()
 	# List of supported QSDK profiles
 	populate_profile_list
 
-	# Alder Open Profile
-	input=8
+	# 8: Alder FSM profile
+	# 9: Alder FSM u-boot profile
+	if [[ ${build_arch} -eq 1 ]]; then
+		input=9
+	else
+		input=8
+	fi
 	declare qsdk_profile=${profile[$(( $input -1 ))]}
 	pfile=${profile[$(( $input -1 ))]}
 	pname=${profile_name[$(( $input -1 ))]}
