@@ -23,28 +23,49 @@ declare -a profile_name
 ret_val=1
 debug_in=n
 debug_input=1
-while getopts ":dkh" flag
-do
-		case "${flag}" in
-		h)
-			echo "Usage: Provide Debug options (-d for debug and -k for debug+kasan)" >&2
-			echo "Please run \"make clean\" if this is an existing workspace" >&2
-			exit 0
-		;;
-		d)
-			debug_in=y
-		;;
-		k)
-			debug_in=y
-			debug_input=2
-		;;
-    esac
-done
 
+# by default build 64bit target
+build_arch=2
 
 #echo "Help options, Run command with -h [$0 -h]"
 soc_list=("ipq807x" "ipq60xx" "ipq50xx" "ipq95xx" "ipq53xx")
 arch_list=("32" "64")
+
+usage() {
+	echo "Usage: "
+	echo "  -d: debug" >&2
+	echo "  -k: debug+kasan" >&2
+	echo "    Please run \"make clean\" if this is an existing workspace" >&2
+	echo "  -b: build u-boot" >&2
+	echo "    Please run \"make distclean\" if this is an existing workspace" >&2
+	return 1
+}
+
+parse_args() {
+	local OPTIND=1
+	while getopts ":dkhb" flag
+	do
+		case "${flag}" in
+			h)
+				usage
+				;;
+			d)
+				debug_in=y
+				;;
+			k)
+				debug_in=y
+				debug_input=2
+				;;
+			b)
+				# build 32 bit target
+				build_arch=1
+				;;
+			*)
+				usage
+				;;
+		esac
+	done
+}
 
 populate_profile_list()
 {
@@ -64,8 +85,8 @@ read_inputs()
 	# SOC: Alder
 	in_soc=4
 
-	# ARCH: 64 bit"
-	in_arch=2
+	# ARCH
+	in_arch=${build_arch}
 
 	qsdk_target=${soc_list[$in_soc-1]}
 	arch=${arch_list[$in_arch-1]}
@@ -142,7 +163,11 @@ read_inputs()
 	return 1
 }
 
-read_inputs
+parse_args $@
+ret_val=$?
+if [ $ret_val == 0 ];then
+	read_inputs
+fi
 ret_val=$?
 if [ $ret_val != 0 ];then
 	cd $TOP_DIR
