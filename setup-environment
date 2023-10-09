@@ -27,6 +27,9 @@ debug_input=1
 # by default build 64bit target
 build_arch=2
 
+# by default build 64bit target
+build_ext=0
+
 #echo "Help options, Run command with -h [$0 -h]"
 soc_list=("ipq807x" "ipq60xx" "ipq50xx" "ipq95xx" "ipq53xx")
 arch_list=("32" "64")
@@ -38,12 +41,14 @@ usage() {
 	echo "    Please run \"make clean\" if this is an existing workspace" >&2
 	echo "  -b: build u-boot" >&2
 	echo "    Please run \"make distclean\" if this is an existing workspace" >&2
+	echo "  -e: Ext" >&2
+	echo "    Please run \"make distclean\" if this is an existing workspace" >&2
 	return 1
 }
 
 parse_args() {
 	local OPTIND=1
-	while getopts ":dkhb" flag
+	while getopts ":dkhbe" flag
 	do
 		case "${flag}" in
 			h)
@@ -59,6 +64,10 @@ parse_args() {
 			b)
 				# build 32 bit target
 				build_arch=1
+				;;
+			e)
+				# build external rel
+				build_ext=1
 				;;
 			*)
 				usage
@@ -82,7 +91,7 @@ populate_profile_list()
 
 read_inputs()
 {
-	# SOC: Alder
+	# SOC: IPQ95XX
 	in_soc=4
 
 	# ARCH
@@ -100,12 +109,17 @@ read_inputs()
 	# List of supported QSDK profiles
 	populate_profile_list
 
-	# 8: Alder FSM profile
-	# 9: Alder FSM u-boot profile
+	# 8: FSM profile
+	# 9: FSM Ext profile
+	#10: FSM u-boot profile
 	if [[ ${build_arch} -eq 1 ]]; then
-		input=9
+		input=10
 	else
-		input=8
+		if [[ ${build_ext} -eq 1 ]]; then
+			input=9
+		else
+			input=8
+		fi
 	fi
 	declare qsdk_profile=${profile[$(( $input -1 ))]}
 	pfile=${profile[$(( $input -1 ))]}
